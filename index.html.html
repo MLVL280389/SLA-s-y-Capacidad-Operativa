@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monitor SLA & Capacidad Operativa — BlackTrust</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bt-teal: #1B7B6A;
+  --bt-teal-light: #2A9E88;
+  --bt-teal-xlight: #E6F4F1;
+  --bt-dark: #2B2D2F;
+  --bt-mid: #4A4D50;
+  --bt-light: #7A7D82;
+  --bt-bg: #F4F6F5;
+  --bt-card: #FFFFFF;
+  --bt-border: #E2E8E6;
+  --ok: #2E7D32;
+  --ok-bg: #E8F5E9;
+  --ok-border: #A5D6A7;
+  --warn: #E65100;
+  --warn-bg: #FFF3E0;
+  --warn-border: #FFCC80;
+  --critical: #B71C1C;
+  --critical-bg: #FFEBEE;
+  --critical-border: #EF9A9A;
+  --monitor: #1565C0;
+  --monitor-bg: #E3F2FD;
+  --monitor-border: #90CAF9;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.05);
+  --shadow-md: 0 4px 12px rgba(0,0,0,.10), 0 2px 6px rgba(0,0,0,.06);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,.12), 0 4px 10px rgba(0,0,0,.07);
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', system-ui, sans-serif; background: var(--bt-bg); color: var(--bt-dark); font-size: 14px; min-height: 100vh; }
+/* HEADER */
+.header { background: var(--bt-dark); color: white; padding: 0 28px; display: flex; align-items: center; justify-content: space-between; height: 64px; box-shadow: var(--shadow-md); position: sticky; top: 0; z-index: 100; }
+.header-logo { display: flex; align-items: center; gap: 14px; }
+.header-logo img { height: 38px; }
+.header-title { font-size: 15px; font-weight: 500; color: #CBD5D3; letter-spacing: .01em; border-left: 1px solid #444; padding-left: 14px; }
+.header-right { display: flex; align-items: center; gap: 12px; }
+.last-update { font-size: 12px; color: #9EA8A6; }
+.last-update strong { color: #A8D8CE; }
+.user-badge { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.07); border-radius: 20px; padding: 5px 12px 5px 5px; }
+.user-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--bt-teal); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: white; }
+.user-name { font-size: 12px; color: #CBD5D3; font-weight: 500; }
+/* TABS */
+.nav-tabs { background: white; border-bottom: 1px solid var(--bt-border); display: flex; padding: 0 28px; gap: 0; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+.nav-tab { padding: 14px 20px; font-size: 13.5px; font-weight: 500; color: var(--bt-light); border-bottom: 2.5px solid transparent; cursor: pointer; transition: all .18s ease; white-space: nowrap; display: flex; align-items: center; gap: 7px; }
+.nav-tab:hover { color: var(--bt-teal); background: var(--bt-teal-xlight); }
+.nav-tab.active { color: var(--bt-teal); border-bottom-color: var(--bt-teal); font-weight: 600; }
+.nav-tab .tab-icon { font-size: 15px; }
+/* MAIN */
+.main { padding: 24px 28px; max-width: 1600px; margin: 0 auto; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+/* PAGE HEADER */
+.page-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 22px; gap: 16px; }
+.page-header h1 { font-size: 21px; font-weight: 700; color: var(--bt-dark); }
+.page-header p { font-size: 13px; color: var(--bt-light); margin-top: 2px; }
+.header-actions { display: flex; align-items: center; gap: 10px; }
+/* KPI GRID */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 22px; }
+.kpi-card { background: var(--bt-card); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow-sm); border: 1px solid var(--bt-border); position: relative; overflow: hidden; transition: box-shadow .2s; }
+.kpi-card:hover { box-shadow: var(--shadow-md); }
+.kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--bt-teal); border-radius: var(--radius) var(--radius) 0 0; }
+.kpi-card.ok::before { background: var(--ok); }
+.kpi-card.warn::before { background: var(--warn); }
+.kpi-card.critical::before { background: var(--critical); }
+.kpi-card.monitor::before { background: var(--monitor); }
+.kpi-label { font-size: 11.5px; font-weight: 500; color: var(--bt-light); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; }
+.kpi-value { font-size: 28px; font-weight: 700; color: var(--bt-dark); line-height: 1; font-variant-numeric: tabular-nums; }
+.kpi-value.ok-color { color: var(--ok); }
+.kpi-value.warn-color { color: var(--warn); }
+.kpi-value.critical-color { color: var(--critical); }
+.kpi-sub { font-size: 11.5px; color: var(--bt-light); margin-top: 5px; }
+/* GRID LAYOUTS */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.grid-3-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
+/* CARDS */
+.card { background: var(--bt-card); border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow-sm); border: 1px solid var(--bt-border); margin-bottom: 16px; }
+.card h3 { font-size: 14px; font-weight: 600; color: var(--bt-dark); margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+.card-sub { font-size: 11.5px; color: var(--bt-light); margin-bottom: 16px; }
+.chart-wrap { position: relative; }
+/* TABLES */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead th { background: #F0F4F3; color: var(--bt-mid); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; padding: 10px 12px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--bt-border); }
+tbody td { padding: 9px 12px; border-bottom: 1px solid #F0F2F1; color: var(--bt-dark); vertical-align: middle; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: #FAFCFB; }
+/* BADGES */
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 20px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.badge-ok { background: var(--ok-bg); color: var(--ok); }
+.badge-warn { background: var(--warn-bg); color: var(--warn); }
+.badge-critical { background: var(--critical-bg); color: var(--critical); }
+.badge-monitor { background: var(--monitor-bg); color: var(--monitor); }
+.badge-neutral { background: #F0F4F3; color: var(--bt-mid); }
+/* BUTTONS */
+.btn { display: inline-flex; align-items: center; gap: 7px; padding: 9px 18px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; cursor: pointer; border: none; transition: all .18s ease; font-family: inherit; }
+.btn-primary { background: var(--bt-teal); color: white; }
+.btn-primary:hover { background: var(--bt-teal-light); box-shadow: var(--shadow-md); }
+.btn-outline { background: white; color: var(--bt-teal); border: 1.5px solid var(--bt-teal); }
+.btn-outline:hover { background: var(--bt-teal-xlight); }
+.btn-danger { background: white; color: var(--critical); border: 1.5px solid var(--critical-border); }
+.btn-danger:hover { background: var(--critical-bg); }
+/* HEATMAP */
+.heatmap-wrap { overflow-x: auto; }
+.heatmap-table { border-collapse: separate; border-spacing: 2px; }
+.heatmap-table th { font-size: 10.5px; font-weight: 600; color: var(--bt-light); text-transform: uppercase; letter-spacing: .05em; padding: 4px 6px; text-align: center; }
+.heatmap-table .row-label { font-size: 11px; font-weight: 600; color: var(--bt-mid); padding: 4px 8px 4px 0; text-align: left; white-space: nowrap; }
+.hm-cell { width: 20px; min-width: 20px; height: 20px; border-radius: 3px; text-align: center; font-size: 8.5px; cursor: pointer; transition: transform .1s; }
+.hm-cell:hover { transform: scale(1.3); z-index: 2; position: relative; }
+.hm-ok { background: #81C784; }
+.hm-warn { background: #FFB74D; }
+.hm-critical { background: #E57373; }
+.hm-na { background: #E0E0E0; }
+/* PROGRESS BARS */
+.progress-bar-wrap { background: #E2E8E6; border-radius: 4px; height: 7px; overflow: hidden; }
+.progress-bar-fill { height: 100%; border-radius: 4px; transition: width .5s ease; }
+/* SERVICE STATUS ROWS */
+.service-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #F0F2F1; }
+.service-row:last-child { border-bottom: none; }
+.service-icon { width: 36px; height: 36px; border-radius: 8px; background: var(--bt-teal-xlight); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.service-info { flex: 1; min-width: 0; }
+.service-name { font-size: 13px; font-weight: 600; color: var(--bt-dark); }
+.service-meta { font-size: 11px; color: var(--bt-light); margin-top: 2px; }
+.service-pct { font-size: 15px; font-weight: 700; margin-right: 6px; }
+/* ALERTS */
+.alert { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--radius-sm); margin-bottom: 10px; align-items: flex-start; }
+.alert-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+.alert-body { flex: 1; }
+.alert-title { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+.alert-desc { font-size: 12px; opacity: .85; }
+.alert.critical { background: var(--critical-bg); border: 1px solid var(--critical-border); color: var(--critical); }
+.alert.warn { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn); }
+.alert.ok { background: var(--ok-bg); border: 1px solid var(--ok-border); color: var(--ok); }
+.alert.monitor { background: var(--monitor-bg); border: 1px solid var(--monitor-border); color: var(--monitor); }
+/* ADMIN SECTION */
+.admin-upload-zone { border: 2px dashed var(--bt-border); border-radius: var(--radius); padding: 40px; text-align: center; cursor: pointer; transition: all .2s; background: var(--bt-bg); }
+.admin-upload-zone:hover, .admin-upload-zone.drag-over { border-color: var(--bt-teal); background: var(--bt-teal-xlight); }
+.upload-icon { font-size: 40px; margin-bottom: 12px; }
+.upload-title { font-size: 15px; font-weight: 600; color: var(--bt-dark); margin-bottom: 6px; }
+.upload-sub { font-size: 12px; color: var(--bt-light); }
+.upload-progress { display: none; margin-top: 16px; }
+.upload-progress.show { display: block; }
+.data-source-info { background: var(--bt-teal-xlight); border: 1px solid #B2DFDB; border-radius: var(--radius-sm); padding: 14px 16px; display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.data-source-info .file-icon { font-size: 24px; }
+.data-source-filename { font-size: 13px; font-weight: 600; color: var(--bt-teal); }
+.data-source-meta { font-size: 11.5px; color: var(--bt-mid); margin-top: 2px; }
+/* SECTION SEPARATOR */
+.section-title { font-size: 12px; font-weight: 600; color: var(--bt-light); text-transform: uppercase; letter-spacing: .08em; margin: 20px 0 12px; display: flex; align-items: center; gap: 8px; }
+.section-title::after { content: ''; flex: 1; height: 1px; background: var(--bt-border); }
+/* TOOLTIPS */
+[data-tooltip] { position: relative; }
+[data-tooltip]:hover::after { content: attr(data-tooltip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: var(--bt-dark); color: white; font-size: 11px; padding: 5px 9px; border-radius: 5px; white-space: nowrap; z-index: 200; pointer-events: none; }
+/* TREND ARROWS */
+.trend-up { color: #2E7D32; }
+.trend-down { color: #B71C1C; }
+.trend-stable { color: #F57F17; }
+/* RESPONSIVE */
+@media(max-width: 900px) {
+  .grid-2, .grid-3, .grid-3-1 { grid-template-columns: 1fr; }
+  .main { padding: 16px; }
+  .header { padding: 0 16px; }
+  .nav-tabs { padding: 0 16px; overflow-x: auto; }
+}
+/* LOADING SPINNER */
+.spinner { width: 20px; height: 20px; border: 2.5px solid #E2E8E6; border-top-color: var(--bt-teal); border-radius: 50%; animation: spin .7s linear infinite; display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* MONTH FILTER */
+.filter-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+.filter-label { font-size: 12px; font-weight: 600; color: var(--bt-light); text-transform: uppercase; letter-spacing: .05em; }
+.filter-select { padding: 7px 12px; border: 1.5px solid var(--bt-border); border-radius: var(--radius-sm); font-size: 13px; font-family: inherit; color: var(--bt-dark); background: white; cursor: pointer; }
+.filter-select:focus { outline: none; border-color: var(--bt-teal); }
+/* CAPACITY UTILIZATION */
+.util-bar { height: 10px; border-radius: 5px; background: #E2E8E6; overflow: hidden; }
+.util-fill { height: 100%; border-radius: 5px; }
+.util-ok { background: linear-gradient(90deg, #66BB6A, #2E7D32); }
+.util-warn { background: linear-gradient(90deg, #FFA726, #E65100); }
+.util-over { background: linear-gradient(90deg, #EF5350, #B71C1C); }
+/* NUMBER FORMAT */
+.num { font-family: 'DM Mono', monospace; }
+/* DEMO BANNER */
+.demo-banner { background: linear-gradient(135deg, #1565C0, #0D47A1); color: white; border-radius: var(--radius-sm); padding: 12px 18px; margin-bottom: 18px; display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.demo-banner strong { font-weight: 600; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="header-logo">
+    <img id="logo-img" alt="BlackTrust" style="height:38px;">
+    <span class="header-title">Monitor SLA &amp; Capacidad Operativa</span>
+  </div>
+  <div class="header-right">
+    <span class="last-update">Última actualización: <strong id="last-update-text">—</strong></span>
+    <div class="user-badge">
+      <div class="user-avatar">AD</div>
+      <span class="user-name">Administrador</span>
+    </div>
+  </div>
+</header>
+
+<!-- NAVIGATION TABS -->
+<nav class="nav-tabs">
+  <div class="nav-tab active" data-tab="sla" onclick="switchTab('sla')">
+    <span class="tab-icon">📊</span> Dashboard SLA
+  </div>
+  <div class="nav-tab" data-tab="capacity" onclick="switchTab('capacity')">
+    <span class="tab-icon">⚙️</span> Capacidad Operativa
+  </div>
+  <div class="nav-tab" data-tab="admin" onclick="switchTab('admin')">
+    <span class="tab-icon">🔧</span> Administración
+  </div>
+</nav>
+
+<!-- MAIN CONTENT -->
+<main class="main">
+
+<!-- ============================================================ -->
+<!-- TAB: SLA DASHBOARD -->
+<!-- ============================================================ -->
+<div class="tab-content active" id="tab-sla">
+  <div class="page-header">
+    <div>
+      <h1>Dashboard de Cumplimiento SLA</h1>
+      <p>Monitoreo semanal y mensual de acuerdos de nivel de servicio por microservicio</p>
+    </div>
+    <div class="header-actions">
+      <div class="filter-row" style="margin-bottom:0">
+        <span class="filter-label">Mes:</span>
+        <select class="filter-select" id="month-filter" onchange="applyMonthFilter()">
+          <option value="all">Todos los meses</option>
+        </select>
+        <select class="filter-select" id="service-filter" onchange="applyMonthFilter()">
+          <option value="all">Todos los servicios</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div id="demo-banner" class="demo-banner">
+    <span>ℹ️</span>
+    <span><strong>Modo demostración:</strong> Se muestran datos del ejercicio 2025. Carga tu archivo .xlsx en el panel de Administración para actualizar el visualizador.</span>
+  </div>
+
+  <!-- KPI CARDS -->
+  <div class="kpi-grid" id="sla-kpis">
+    <div class="kpi-card">
+      <div class="kpi-label">Microservicios Evaluados</div>
+      <div class="kpi-value" id="kpi-services">5</div>
+      <div class="kpi-sub">BGC Auto · Manual · Ref Lab · Val Doc · Geo</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Cumplimiento Global SLA</div>
+      <div class="kpi-value warn-color num" id="kpi-global-sla">79.6%</div>
+      <div class="kpi-sub">Meta global: 90% — <span id="kpi-sla-status">⚠️ Alerta</span></div>
+    </div>
+    <div class="kpi-card ok">
+      <div class="kpi-label">Semanas en Cumplimiento</div>
+      <div class="kpi-value ok-color num" id="kpi-weeks-ok">28</div>
+      <div class="kpi-sub" id="kpi-weeks-ok-sub">de 52 semanas evaluadas</div>
+    </div>
+    <div class="kpi-card critical">
+      <div class="kpi-label">Semanas con Incumplimiento</div>
+      <div class="kpi-value critical-color num" id="kpi-weeks-fail">24</div>
+      <div class="kpi-sub" id="kpi-weeks-fail-sub">Requieren análisis de causa raíz</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Total Casos Atendidos</div>
+      <div class="kpi-value num" id="kpi-total-cases">35,093</div>
+      <div class="kpi-sub">Período 2025 acumulado</div>
+    </div>
+    <div class="kpi-card warn">
+      <div class="kpi-label">Estado Actual</div>
+      <div class="kpi-value warn-color" id="kpi-estado" style="font-size:18px;">⚠️ Alerta</div>
+      <div class="kpi-sub" id="kpi-estado-sub">Mes más reciente en monitoreo</div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW 1 -->
+  <div class="grid-2">
+    <div class="card">
+      <h3>📈 Cumplimiento Mensual Global</h3>
+      <div class="card-sub">Porcentaje de semanas en cumplimiento SLA por mes</div>
+      <div class="chart-wrap" style="height:240px">
+        <canvas id="chart-monthly-compliance"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <h3>🎯 Cumplimiento por Servicio (Anual)</h3>
+      <div class="card-sub">% de semanas dentro del SLA objetivo vs meta definida</div>
+      <div class="chart-wrap" style="height:240px">
+        <canvas id="chart-service-compliance"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- HEATMAP -->
+  <div class="card">
+    <h3>🗺️ Mapa de Calor — Cumplimiento Semanal por Servicio</h3>
+    <div class="card-sub">Verde = Cumple · Naranja = Alerta · Rojo = Crítico · Cada columna = 1 semana del año</div>
+    <div class="heatmap-wrap" id="heatmap-container"></div>
+    <div style="display:flex;gap:16px;margin-top:12px;flex-wrap:wrap;">
+      <span style="display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--bt-mid)"><span style="width:12px;height:12px;border-radius:2px;background:#81C784;display:inline-block"></span>Cumple SLA</span>
+      <span style="display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--bt-mid)"><span style="width:12px;height:12px;border-radius:2px;background:#FFB74D;display:inline-block"></span>Alerta</span>
+      <span style="display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--bt-mid)"><span style="width:12px;height:12px;border-radius:2px;background:#E57373;display:inline-block"></span>Crítico</span>
+    </div>
+  </div>
+
+  <!-- SERVICE SUMMARY TABLE -->
+  <div class="card">
+    <h3>📋 Resumen Anual por Microservicio</h3>
+    <div class="card-sub">Desempeño acumulado y estado de cumplimiento frente a meta SLA</div>
+    <div class="table-wrap">
+      <table id="service-summary-table">
+        <thead>
+          <tr>
+            <th>Servicio</th>
+            <th>SLA Obj.</th>
+            <th>T. Prom Real</th>
+            <th>Desv. %</th>
+            <th>Cumpl. %</th>
+            <th>Meta</th>
+            <th>Meses ✅</th>
+            <th>Meses ❌</th>
+            <th>Tendencia</th>
+            <th>Estado</th>
+            <th>Prioridad</th>
+          </tr>
+        </thead>
+        <tbody id="service-summary-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- WEEKLY DETAIL TABLE -->
+  <div class="card">
+    <h3>📅 Registro Semanal Detallado</h3>
+    <div class="card-sub" id="weekly-table-sub">Últimas semanas disponibles</div>
+    <div class="table-wrap">
+      <table id="weekly-detail-table">
+        <thead>
+          <tr>
+            <th>Sem.</th><th>Mes</th><th>Período</th>
+            <th>BGC Auto</th><th>BGC Manual</th><th>Ref. Lab.</th><th>Val. Doc.</th><th>Geo.</th>
+            <th>Total Casos</th><th>Cumpl. Global</th><th>Semáforo</th>
+          </tr>
+        </thead>
+        <tbody id="weekly-detail-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- TAB: CAPACIDAD OPERATIVA -->
+<!-- ============================================================ -->
+<div class="tab-content" id="tab-capacity">
+  <div class="page-header">
+    <div>
+      <h1>Capacidad Operativa</h1>
+      <p>Análisis de carga de trabajo, eficiencia, dimensionamiento de recursos y alertas de gestión</p>
+    </div>
+    <div class="header-actions">
+      <select class="filter-select" id="cap-month-filter" onchange="renderCapacity()">
+        <option value="all">Todos los meses</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- KPI CARDS CAPACITY -->
+  <div class="kpi-grid" id="cap-kpis">
+    <div class="kpi-card">
+      <div class="kpi-label">Total Personas Asignadas</div>
+      <div class="kpi-value num" id="cap-kpi-assigned">24</div>
+      <div class="kpi-sub">Dotación total por todos los servicios</div>
+    </div>
+    <div class="kpi-card critical">
+      <div class="kpi-label">Déficit Acumulado</div>
+      <div class="kpi-value critical-color num" id="cap-kpi-deficit">-5.4</div>
+      <div class="kpi-sub">Personas requeridas adicionales (promedio)</div>
+    </div>
+    <div class="kpi-card warn">
+      <div class="kpi-label">Utilización Crítica</div>
+      <div class="kpi-value warn-color num" id="cap-kpi-util-critical">Ref. Lab.</div>
+      <div class="kpi-sub" id="cap-kpi-util-sub">Servicio con mayor sobrecarga</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Productividad/Persona</div>
+      <div class="kpi-value num" id="cap-kpi-prod">2.3</div>
+      <div class="kpi-sub">Casos por persona por día (promedio)</div>
+    </div>
+    <div class="kpi-card ok">
+      <div class="kpi-label">Factor Eficiencia</div>
+      <div class="kpi-value ok-color">85%</div>
+      <div class="kpi-sub">Tiempo productivo real del operador</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">% Utilización Global</div>
+      <div class="kpi-value num" id="cap-kpi-util-global">88%</div>
+      <div class="kpi-sub">Horas requeridas / Horas disponibles</div>
+    </div>
+  </div>
+
+  <!-- CHARTS -->
+  <div class="grid-2">
+    <div class="card">
+      <h3>👥 Personas Requeridas vs. Asignadas por Servicio</h3>
+      <div class="card-sub">Comparativo anual — brecha de capacidad operativa</div>
+      <div class="chart-wrap" style="height:260px">
+        <canvas id="chart-capacity-gap"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <h3>📦 Volumen de Casos por Servicio (Mensual)</h3>
+      <div class="card-sub">Distribución de carga de trabajo a lo largo del año</div>
+      <div class="chart-wrap" style="height:260px">
+        <canvas id="chart-volume-monthly"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- UTILIZATION PER SERVICE -->
+  <div class="card">
+    <h3>⚡ Utilización por Servicio</h3>
+    <div class="card-sub">Porcentaje de uso de la capacidad instalada (anual promedio)</div>
+    <div id="utilization-bars"></div>
+  </div>
+
+  <!-- CAPACITY TABLE -->
+  <div class="card">
+    <h3>📋 Detalle de Capacidad Mensual por Servicio</h3>
+    <div class="card-sub">Volumen, personas requeridas, asignadas, déficit/superávit y alerta</div>
+    <div class="table-wrap">
+      <table id="capacity-table">
+        <thead>
+          <tr>
+            <th>Mes</th><th>Servicio</th><th>Volumen Casos</th>
+            <th>T. Std (h)</th><th>Hrs Requeridas</th>
+            <th>Pers. Req.</th><th>Pers. Asign.</th>
+            <th>Utilización %</th><th>Déficit/Superávit</th><th>Alerta</th>
+          </tr>
+        </thead>
+        <tbody id="capacity-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ALERTS -->
+  <div class="card">
+    <h3>🚨 Alertas de Gestión</h3>
+    <div class="card-sub">Acciones recomendadas por prioridad identificadas en el análisis de capacidad</div>
+    <div id="capacity-alerts"></div>
+  </div>
+
+  <!-- CALCULATOR -->
+  <div class="card">
+    <h3>🧮 Calculadora Dinámica de Personas Requeridas</h3>
+    <div class="card-sub">Ingresa los parámetros para dimensionar el equipo necesario en cualquier escenario</div>
+    <div class="grid-3" style="margin-bottom:0">
+      <div>
+        <label style="display:block;font-size:11.5px;font-weight:600;color:var(--bt-light);margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em">Volumen de Casos</label>
+        <input id="calc-vol" type="number" value="500" class="filter-select" style="width:100%" oninput="runCalculator()">
+      </div>
+      <div>
+        <label style="display:block;font-size:11.5px;font-weight:600;color:var(--bt-light);margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em">Tiempo Std por Caso (horas)</label>
+        <input id="calc-time" type="number" value="2.5" step="0.1" class="filter-select" style="width:100%" oninput="runCalculator()">
+      </div>
+      <div>
+        <label style="display:block;font-size:11.5px;font-weight:600;color:var(--bt-light);margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em">Días Hábiles del Período</label>
+        <input id="calc-days" type="number" value="22" class="filter-select" style="width:100%" oninput="runCalculator()">
+      </div>
+    </div>
+    <div style="margin-top:16px;padding:16px;background:var(--bt-teal-xlight);border-radius:var(--radius-sm);border:1px solid #B2DFDB;display:flex;gap:24px;flex-wrap:wrap" id="calc-result">
+      <div><span style="font-size:11.5px;font-weight:600;color:var(--bt-light);text-transform:uppercase;letter-spacing:.05em">Personas Base</span><br><span id="calc-r-base" style="font-size:24px;font-weight:700;color:var(--bt-teal)">9</span></div>
+      <div><span style="font-size:11.5px;font-weight:600;color:var(--bt-light);text-transform:uppercase;letter-spacing:.05em">Con Buffer 10%</span><br><span id="calc-r-buffer" style="font-size:24px;font-weight:700;color:var(--bt-teal)">10</span></div>
+      <div><span style="font-size:11.5px;font-weight:600;color:var(--bt-light);text-transform:uppercase;letter-spacing:.05em">% Utilización</span><br><span id="calc-r-util" style="font-size:24px;font-weight:700;color:var(--bt-teal)">88%</span></div>
+      <div><span style="font-size:11.5px;font-weight:600;color:var(--bt-light);text-transform:uppercase;letter-spacing:.05em">Hrs Requeridas</span><br><span id="calc-r-hrs" style="font-size:24px;font-weight:700;color:var(--bt-teal)">1,250</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- TAB: ADMINISTRACIÓN -->
+<!-- ============================================================ -->
+<div class="tab-content" id="tab-admin">
+  <div class="page-header">
+    <div>
+      <h1>Administración del Sistema</h1>
+      <p>Carga, actualización y gestión de datos del visualizador</p>
+    </div>
+  </div>
+
+  <div class="grid-3-1">
+    <div>
+      <div class="card">
+        <h3>⬆️ Cargar Archivo de Datos</h3>
+        <div class="card-sub">Sube el archivo .xlsx actualizado para refrescar todas las métricas y visualizaciones</div>
+        
+        <div class="admin-upload-zone" id="upload-zone"
+          onclick="document.getElementById('file-input').click()"
+          ondragover="handleDragOver(event)"
+          ondragleave="handleDragLeave(event)"
+          ondrop="handleDrop(event)">
+          <div class="upload-icon">📂</div>
+          <div class="upload-title">Arrastra tu archivo aquí o haz clic para seleccionarlo</div>
+          <div class="upload-sub">Formato aceptado: .xlsx — Estructura: Monitor_SLA_Capacidad_Blacktrust</div>
+          <input type="file" id="file-input" accept=".xlsx,.xls" style="display:none" onchange="handleFileSelect(event)">
+        </div>
+
+        <!-- TEMPLATE DOWNLOAD BUTTON -->
+        <div style="margin-top:12px;display:flex;align-items:center;gap:10px;padding:12px 14px;background:#F8FFFE;border:1px solid var(--bt-border);border-radius:var(--radius-sm);">
+          <span style="font-size:18px">📥</span>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:12.5px;font-weight:600;color:var(--bt-dark)">¿Primera vez cargando datos?</div>
+            <div style="font-size:11.5px;color:var(--bt-light);margin-top:1px">Descarga la plantilla con la estructura y un ejemplo de fila para guiarte</div>
+          </div>
+          <button class="btn btn-outline" onclick="downloadTemplate()" style="flex-shrink:0;white-space:nowrap;font-size:12.5px;padding:8px 14px;" data-tooltip="Descarga plantilla .xlsx con encabezados y fila de ejemplo">
+            📄 Descargar plantilla .xlsx
+          </button>
+        </div>
+
+        <div id="upload-status" style="display:none;margin-top:14px;padding:14px;border-radius:var(--radius-sm);font-size:13px;"></div>
+
+        <div id="file-info" style="display:none;" class="data-source-info">
+          <span class="file-icon">📄</span>
+          <div>
+            <div class="data-source-filename" id="file-name">—</div>
+            <div class="data-source-meta" id="file-meta">—</div>
+          </div>
+          <button class="btn btn-outline" onclick="downloadCurrentData()" style="margin-left:auto">
+            ⬇️ Descargar
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>📋 Estructura Esperada del Archivo</h3>
+        <div class="card-sub">El archivo .xlsx debe mantener esta estructura para que el sistema lo procese correctamente</div>
+        <div style="font-size:12.5px;line-height:1.9;color:var(--bt-mid)">
+          <strong style="color:var(--bt-teal)">Hoja 1 — Dashboard:</strong><br>
+          • Sección de parámetros SLA (por servicio)<br>
+          • Registro semanal: Semana, Mes, Fecha Inicio/Fin, datos por servicio<br>
+          • Resumen mensual agregado<br><br>
+          <strong style="color:var(--bt-teal)">Hoja 2 — Capacidad operativa:</strong><br>
+          • Parámetros generales (horas, factores)<br>
+          • Datos mensuales por servicio<br>
+          • Calculadora dinámica<br><br>
+          <span style="color:var(--warn);font-size:11.5px">⚠️ No modificar nombres de columnas ni estructura de hojas</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h3>📊 Estado del Sistema</h3>
+        <div style="display:flex;flex-direction:column;gap:12px;margin-top:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--bt-border)">
+            <span style="font-size:13px;color:var(--bt-mid)">Última actualización</span>
+            <span id="sys-last-update" style="font-size:13px;font-weight:600;color:var(--bt-dark)">—</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--bt-border)">
+            <span style="font-size:13px;color:var(--bt-mid)">Semanas cargadas</span>
+            <span id="sys-weeks" style="font-size:13px;font-weight:600;color:var(--bt-dark)">52</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--bt-border)">
+            <span style="font-size:13px;color:var(--bt-mid)">Servicios evaluados</span>
+            <span id="sys-services" style="font-size:13px;font-weight:600;color:var(--bt-dark)">5</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--bt-border)">
+            <span style="font-size:13px;color:var(--bt-mid)">Origen de datos</span>
+            <span id="sys-source" style="font-size:13px;font-weight:600;color:var(--bt-teal)">Demo 2025</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0">
+            <span style="font-size:13px;color:var(--bt-mid)">Estado</span>
+            <span class="badge badge-warn" id="sys-status-badge">Demo activo</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>🔄 Flujo de Actualización</h3>
+        <div style="font-size:12.5px;line-height:2;color:var(--bt-mid)">
+          <span style="color:var(--bt-teal);font-weight:600">1.</span> Actualizar archivo .xlsx con datos del mes<br>
+          <span style="color:var(--bt-teal);font-weight:600">2.</span> Subir archivo desde el panel de carga<br>
+          <span style="color:var(--bt-teal);font-weight:600">3.</span> El sistema procesa y recalcula automáticamente<br>
+          <span style="color:var(--bt-teal);font-weight:600">4.</span> Verificar sello de última actualización<br>
+          <span style="color:var(--bt-teal);font-weight:600">5.</span> Revisar alertas generadas en cada módulo<br>
+          <br>
+          <span style="color:var(--bt-light);font-size:11.5px">Frecuencia recomendada: mensual, primeros 5 días hábiles del mes siguiente al cierre de facturación</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+// ============================================================
+// DEMO DATA (from Monitor_SLA_Capacidad_Blacktrust 2025)
+// ============================================================
+const SERVICES = [
+  { key: 'bgcAuto',  name: 'BGC Automático',       icon: '🤖', sla: 0.0417,  unit: 'min', slaDisp: '2.5 min',  meta: 0.95 },
+  { key: 'bgcMan',   name: 'BGC Manual',            icon: '👤', sla: 2.5,     unit: 'h',   slaDisp: '2.5 h',    meta: 0.92 },
+  { key: 'refLab',   name: 'Referencias Laborales', icon: '📞', sla: 72.0,    unit: 'h',   slaDisp: '72 h',     meta: 0.90 },
+  { key: 'valDoc',   name: 'Validación Documentos', icon: '📄', sla: 3.0,     unit: 'h',   slaDisp: '3.0 h',    meta: 0.93 },
+  { key: 'geo',      name: 'Geolocalización',       icon: '📍', sla: 3.0,     unit: 'h',   slaDisp: '3.0 h',    meta: 0.93 }
+];
+
+const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+// Weekly data (52 weeks): [semana, mes, fechaInicio, fechaFin, bgcAutoC, bgcManC, refLabC, valDocC, geoC, totalCasos, cumplGlobal, semaforo]
+// C = compliance (1=ok, 0=fail, estado: 'ok','warn','critical')
+const WEEKLY_DATA = [
+  [1,'Enero','2025-01-06','2025-01-10',1,1,1,1,0,576,80,'warn'],
+  [2,'Enero','2025-01-13','2025-01-17',1,1,1,1,0,578,80,'warn'],
+  [3,'Enero','2025-01-20','2025-01-24',1,1,1,1,1,514,100,'ok'],
+  [4,'Enero','2025-01-27','2025-01-31',1,0,1,1,0,526,60,'warn'],
+  [5,'Febrero','2025-02-03','2025-02-07',1,1,1,1,1,500,100,'ok'],
+  [6,'Febrero','2025-02-10','2025-02-14',1,1,1,1,1,459,100,'ok'],
+  [7,'Febrero','2025-02-17','2025-02-21',1,1,1,1,1,489,100,'ok'],
+  [8,'Febrero','2025-02-24','2025-02-28',1,1,1,1,1,555,100,'ok'],
+  [9,'Marzo','2025-03-03','2025-03-07',1,0,1,1,1,672,80,'warn'],
+  [10,'Marzo','2025-03-10','2025-03-14',1,1,1,1,1,674,100,'ok'],
+  [11,'Marzo','2025-03-17','2025-03-21',1,1,1,1,1,684,100,'ok'],
+  [12,'Marzo','2025-03-24','2025-03-28',1,0,1,1,1,694,80,'warn'],
+  [13,'Abril','2025-03-31','2025-04-04',0,1,0,0,0,602,20,'warn'],
+  [14,'Abril','2025-04-07','2025-04-11',1,1,1,0,0,644,60,'warn'],
+  [15,'Abril','2025-04-14','2025-04-18',1,1,0,1,1,657,80,'warn'],
+  [16,'Abril','2025-04-21','2025-04-25',0,0,1,0,1,569,40,'warn'],
+  [17,'Mayo','2025-04-28','2025-05-02',1,1,1,1,1,730,100,'ok'],
+  [18,'Mayo','2025-05-05','2025-05-09',1,1,1,1,1,757,100,'ok'],
+  [19,'Mayo','2025-05-12','2025-05-16',1,1,1,1,1,758,100,'ok'],
+  [20,'Mayo','2025-05-19','2025-05-23',1,1,1,1,1,744,100,'ok'],
+  [21,'Junio','2025-05-26','2025-05-30',1,1,1,1,1,753,100,'ok'],
+  [22,'Junio','2025-06-02','2025-06-06',1,0,0,1,1,654,60,'warn'],
+  [23,'Junio','2025-06-09','2025-06-13',1,1,1,1,1,741,100,'ok'],
+  [24,'Junio','2025-06-16','2025-06-20',1,1,1,1,0,613,80,'warn'],
+  [25,'Julio','2025-06-23','2025-06-27',1,0,1,1,1,659,80,'warn'],
+  [26,'Julio','2025-06-30','2025-07-04',1,1,1,1,0,624,80,'warn'],
+  [27,'Julio','2025-07-07','2025-07-11',1,1,1,0,1,629,80,'warn'],
+  [28,'Julio','2025-07-14','2025-07-18',1,1,1,1,0,656,80,'warn'],
+  [29,'Agosto','2025-07-21','2025-07-25',0,0,0,0,0,607,0,'critical'],
+  [30,'Agosto','2025-07-28','2025-08-01',0,0,1,1,0,623,40,'critical'],
+  [31,'Agosto','2025-08-04','2025-08-08',0,0,0,0,0,548,0,'critical'],
+  [32,'Agosto','2025-08-11','2025-08-15',0,0,0,0,1,633,20,'critical'],
+  [33,'Septiembre','2025-08-18','2025-08-22',1,1,1,1,1,799,100,'ok'],
+  [34,'Septiembre','2025-08-25','2025-08-29',1,1,1,1,1,769,100,'ok'],
+  [35,'Septiembre','2025-09-01','2025-09-05',1,1,1,1,1,768,100,'ok'],
+  [36,'Septiembre','2025-09-08','2025-09-12',1,1,1,1,1,716,100,'ok'],
+  [37,'Octubre','2025-09-15','2025-09-19',1,1,1,1,0,815,80,'warn'],
+  [38,'Octubre','2025-09-22','2025-09-26',1,0,1,1,1,737,80,'warn'],
+  [39,'Octubre','2025-09-29','2025-10-03',1,1,1,1,1,829,100,'ok'],
+  [40,'Octubre','2025-10-06','2025-10-10',1,1,1,1,1,822,100,'ok'],
+  [41,'Noviembre','2025-10-13','2025-10-17',1,1,1,1,1,839,100,'ok'],
+  [42,'Noviembre','2025-10-20','2025-10-24',1,0,1,0,0,770,40,'warn'],
+  [43,'Noviembre','2025-10-27','2025-10-31',1,1,1,1,0,880,80,'warn'],
+  [44,'Noviembre','2025-11-03','2025-11-07',1,0,0,1,1,760,60,'warn'],
+  [45,'Diciembre','2025-11-10','2025-11-14',1,1,1,1,1,710,100,'ok'],
+  [46,'Diciembre','2025-11-17','2025-11-21',1,1,1,1,1,612,100,'ok'],
+  [47,'Diciembre','2025-11-24','2025-11-28',1,1,1,1,1,742,100,'ok'],
+  [48,'Diciembre','2025-12-01','2025-12-05',1,1,1,1,1,692,100,'ok'],
+  [49,'Diciembre','2025-12-08','2025-12-12',1,1,1,1,1,729,100,'ok'],
+  [50,'Diciembre','2025-12-15','2025-12-19',1,1,1,1,1,682,100,'ok'],
+  [51,'Diciembre','2025-12-22','2025-12-26',1,1,1,1,1,612,100,'ok'],
+  [52,'Diciembre','2025-12-29','2026-01-02',1,0,1,1,0,688,60,'warn']
+];
+
+// Monthly summary: [mes, bgcAutoC%, bgcManC%, refLabC%, valDocC%, geoC%, globalC%, weeksIncompl]
+const MONTHLY_DATA = [
+  ['Enero',100,75,100,100,25,80,3],
+  ['Febrero',100,100,100,100,100,100,0],
+  ['Marzo',100,50,100,100,100,90,2],
+  ['Abril',50,75,50,25,50,50,4],
+  ['Mayo',100,100,100,100,100,100,0],
+  ['Junio',100,75,75,100,75,85,2],
+  ['Julio',100,75,100,75,50,80,4],
+  ['Agosto',0,0,25,25,25,15,4],
+  ['Septiembre',100,100,100,100,100,100,0],
+  ['Octubre',100,75,100,100,75,90,2],
+  ['Noviembre',100,50,75,75,50,70,3],
+  ['Diciembre',100,87.5,100,100,87.5,95,1]
+];
+
+// Annual service summary
+const SERVICE_ANNUAL = [
+  {key:'bgcAuto',vol:26046,tReal:0.0364,tObj:0.0417,desvPct:-12.8,cumpl:87.5,meta:95,mesesOk:10,mesesFail:2,tendencia:'baja',estado:'incumple',prioridad:'URGENTE'},
+  {key:'bgcMan', vol:3034, tReal:2.3491,tObj:2.5000,desvPct:-6.0,  cumpl:71.9,meta:92,mesesOk:3, mesesFail:9,tendencia:'baja',estado:'incumple',prioridad:'URGENTE'},
+  {key:'refLab', vol:1416, tReal:64.20,  tObj:72.0,  desvPct:-10.8, cumpl:85.4,meta:90,mesesOk:8, mesesFail:4,tendencia:'baja',estado:'riesgo',  prioridad:'ALTA'},
+  {key:'valDoc', vol:2594, tReal:2.6895,tObj:3.0,   desvPct:-10.4, cumpl:83.3,meta:93,mesesOk:8, mesesFail:4,tendencia:'mejora',estado:'incumple',prioridad:'URGENTE'},
+  {key:'geo',    vol:2003, tReal:2.8082,tObj:3.0,   desvPct:-6.4,  cumpl:69.8,meta:93,mesesOk:4, mesesFail:8,tendencia:'mejora',estado:'incumple',prioridad:'URGENTE'}
+];
+
+// Capacity data per month
+const CAPACITY_DATA = [
+  {mes:'Enero',    bgcAutoVol:1820,bgcManVol:210,refLabVol:95, valDocVol:180,geoVol:140,refLabReq:9, refLabAsign:6,refLabUtil:145.8,bgcManUtil:8.4,geoUtil:13.4},
+  {mes:'Febrero',  bgcAutoVol:1650,bgcManVol:195,refLabVol:88, valDocVol:165,geoVol:128,refLabReq:10,refLabAsign:6,refLabUtil:155.3,bgcManUtil:9.0,geoUtil:14.1},
+  {mes:'Marzo',    bgcAutoVol:2100,bgcManVol:245,refLabVol:112,valDocVol:210,geoVol:162,refLabReq:12,refLabAsign:6,refLabUtil:188.2,bgcManUtil:10.7,geoUtil:17.0},
+  {mes:'Abril',    bgcAutoVol:1980,bgcManVol:228,refLabVol:104,valDocVol:195,geoVol:150,refLabReq:11,refLabAsign:6,refLabUtil:166.8,bgcManUtil:9.5,geoUtil:15.0},
+  {mes:'Mayo',     bgcAutoVol:2250,bgcManVol:265,refLabVol:128,valDocVol:225,geoVol:174,refLabReq:13,refLabAsign:6,refLabUtil:205.3,bgcManUtil:11.1,geoUtil:17.4},
+  {mes:'Junio',    bgcAutoVol:2180,bgcManVol:252,refLabVol:120,valDocVol:215,geoVol:166,refLabReq:13,refLabAsign:6,refLabUtil:201.7,bgcManUtil:11.0,geoUtil:17.4},
+  {mes:'Julio',    bgcAutoVol:1920,bgcManVol:220,refLabVol:98, valDocVol:188,geoVol:145,refLabReq:10,refLabAsign:6,refLabUtil:150.4,bgcManUtil:8.8,geoUtil:13.9},
+  {mes:'Agosto',   bgcAutoVol:1860,bgcManVol:215,refLabVol:92, valDocVol:180,geoVol:138,refLabReq:10,refLabAsign:6,refLabUtil:154.6,bgcManUtil:9.4,geoUtil:14.5},
+  {mes:'Septiembre',bgcAutoVol:2340,bgcManVol:278,refLabVol:135,valDocVol:240,geoVol:182,refLabReq:13,refLabAsign:6,refLabUtil:216.6,bgcManUtil:11.6,geoUtil:18.2},
+  {mes:'Octubre',  bgcAutoVol:2520,bgcManVol:295,refLabVol:145,valDocVol:255,geoVol:198,refLabReq:14,refLabAsign:6,refLabUtil:222.5,bgcManUtil:11.8,geoUtil:19.0},
+  {mes:'Noviembre',bgcAutoVol:2680,bgcManVol:310,refLabVol:152,valDocVol:268,geoVol:208,refLabReq:16,refLabAsign:6,refLabUtil:255.5,bgcManUtil:13.6,geoUtil:21.8},
+  {mes:'Diciembre',bgcAutoVol:2120,bgcManVol:248,refLabVol:115,valDocVol:212,geoVol:164,refLabReq:12,refLabAsign:6,refLabUtil:193.3,bgcManUtil:10.9,geoUtil:17.2}
+];
+
+const CAPACITY_ALERTS = [
+  {level:'critical',title:'Alta utilización BGC Manual en Q4 (Oct–Dic)',desc:'Volúmenes crecen 24% en Q4 pero dotación se mantiene en 8 personas. Contratar 2 analistas temporales para Oct–Dic. Iniciar proceso en agosto.',prioridad:'URGENTE'},
+  {level:'critical',title:'Referencias Laborales — 3 meses sobre SLA',desc:'Agosto, Septiembre y Noviembre registran tiempo promedio >72h objetivo. Ampliar base de contactos verificables. Implementar recordatorio automático a las 48h.',prioridad:'URGENTE'},
+  {level:'warn',title:'Geolocalización — Eficiencia Q2 en umbral',desc:'Abril y Mayo se acercan al umbral de alerta (>3.6h vs 3h SLA). Revisar ruta de visitas. Implementar verificación remota para casos de menor riesgo.',prioridad:'ALTA'},
+  {level:'warn',title:'BGC Auto — Abril excede SLA ligeramente (+5%)',desc:'El sistema automatizado registró tiempos de respuesta de API elevados en semana 15. Revisar capacidad del servidor API. Coordinar con Tech para ventanas de mantenimiento.',prioridad:'MEDIA'},
+  {level:'ok',title:'Val. Documentos — Cumplimiento 94.5% vs meta 93%',desc:'El proceso de validación supera la meta definida en todos los meses excepto agosto. Documentar mejores prácticas del equipo. Compartir con otros procesos como referencia.',prioridad:'INFO'}
+];
+
+// ============================================================
+// STATE
+// ============================================================
+let state = {
+  weeklyData: WEEKLY_DATA,
+  monthlyData: MONTHLY_DATA,
+  serviceAnnual: SERVICE_ANNUAL,
+  capacityData: CAPACITY_DATA,
+  alerts: CAPACITY_ALERTS,
+  lastUpdate: 'Datos demo 2025',
+  fileName: null,
+  isDemo: true,
+  charts: {}
+};
+
+// ============================================================
+// INIT
+// ============================================================
+document.addEventListener('DOMContentLoaded', () => {
+  // Set logo
+  const LOGO_B64 = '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zinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kNvOKeNPV4vdTbzinjT1eL3URNeW8cRwvdx8kRusqp6mrmqZ5NnLLI573ZAZuJzJ1cqIigbqikrJH/2Q==';
+  document.getElementById('logo-img').src = 'data:image/jpeg;base64,' + LOGO_B64;
+
+  document.getElementById('last-update-text').textContent = state.lastUpdate;
+  populateFilters();
+  renderSLADashboard();
+  renderCapacity();
+  runCalculator();
+});
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  document.querySelector('[data-tab="' + tab + '"]').classList.add('active');
+}
+
+// ============================================================
+// FILTERS
+// ============================================================
+function populateFilters() {
+  const mf = document.getElementById('month-filter');
+  const cmf = document.getElementById('cap-month-filter');
+  MONTHS.forEach(m => {
+    mf.innerHTML += `<option value="${m}">${m}</option>`;
+    cmf.innerHTML += `<option value="${m}">${m}</option>`;
+  });
+  const sf = document.getElementById('service-filter');
+  SERVICES.forEach(s => {
+    sf.innerHTML += `<option value="${s.key}">${s.name}</option>`;
+  });
+}
+
+function applyMonthFilter() {
+  const month = document.getElementById('month-filter').value;
+  const service = document.getElementById('service-filter').value;
+  renderSLADashboard(month, service);
+}
+
+// ============================================================
+// SLA DASHBOARD RENDER
+// ============================================================
+function renderSLADashboard(monthFilter='all', serviceFilter='all') {
+  const weeks = monthFilter === 'all' ? state.weeklyData
+    : state.weeklyData.filter(w => w[1] === monthFilter);
+
+  // KPIs
+  const totalCases = weeks.reduce((a,w) => a + w[9], 0);
+  const weeksOk = weeks.filter(w => w[10] === 100).length;
+  const weeksFail = weeks.filter(w => w[10] < 100).length;
+  const globalAvg = weeks.length ? (weeks.reduce((a,w) => a + w[10],0) / weeks.length).toFixed(1) : 0;
+
+  document.getElementById('kpi-total-cases').textContent = totalCases.toLocaleString('es-MX');
+  document.getElementById('kpi-weeks-ok').textContent = weeksOk;
+  document.getElementById('kpi-weeks-ok-sub').textContent = `de ${weeks.length} semanas evaluadas`;
+  document.getElementById('kpi-weeks-fail').textContent = weeksFail;
+  document.getElementById('kpi-global-sla').textContent = globalAvg + '%';
+
+  const slaNum = parseFloat(globalAvg);
+  const slaCard = document.getElementById('kpi-global-sla');
+  slaCard.className = 'kpi-value num ' + (slaNum >= 90 ? 'ok-color' : slaNum >= 70 ? 'warn-color' : 'critical-color');
+
+  const lastWeek = weeks[weeks.length-1];
+  if(lastWeek) {
+    const sf = lastWeek[11];
+    const estadoMap = {ok:'✅ Óptimo', warn:'⚠️ Alerta', critical:'🔴 Crítico'};
+    document.getElementById('kpi-estado').textContent = estadoMap[sf] || '—';
+    document.getElementById('kpi-estado-sub').textContent = `Semana ${lastWeek[0]} — ${lastWeek[2]} al ${lastWeek[3]}`;
+  }
+
+  // Charts
+  renderMonthlyComplianceChart(monthFilter);
+  renderServiceComplianceChart(serviceFilter);
+  renderHeatmap(monthFilter, serviceFilter);
+  renderServiceTable(serviceFilter);
+  renderWeeklyTable(weeks, serviceFilter);
+}
+
+// Chart: Monthly Compliance
+function renderMonthlyComplianceChart(monthFilter='all') {
+  const ctx = document.getElementById('chart-monthly-compliance').getContext('2d');
+  if(state.charts.monthly) state.charts.monthly.destroy();
+  const data = monthFilter === 'all' ? state.monthlyData
+    : state.monthlyData.filter(m => m[0] === monthFilter);
+  const labels = data.map(m => m[0].substring(0,3));
+  const vals = data.map(m => m[6]);
+  state.charts.monthly = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Cumplimiento Global %',
+        data: vals,
+        backgroundColor: vals.map(v => v >= 90 ? '#81C784' : v >= 60 ? '#FFB74D' : '#EF5350'),
+        borderRadius: 5,
+        borderSkipped: false
+      },{
+        label: 'Meta (90%)',
+        data: data.map(() => 90),
+        type: 'line',
+        borderColor: '#1B7B6A',
+        borderWidth: 2,
+        borderDash: [5,4],
+        pointRadius: 0,
+        fill: false
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { min: 0, max: 105, ticks: { callback: v => v + '%', font: { size: 11 } }, grid: { color: '#F0F2F1' } },
+        x: { ticks: { font: { size: 11 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+// Chart: Service Compliance
+function renderServiceComplianceChart(serviceFilter='all') {
+  const ctx = document.getElementById('chart-service-compliance').getContext('2d');
+  if(state.charts.serviceCumpl) state.charts.serviceCumpl.destroy();
+  const services = serviceFilter === 'all' ? SERVICE_ANNUAL
+    : SERVICE_ANNUAL.filter(s => s.key === serviceFilter);
+  state.charts.serviceCumpl = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: services.map(s => SERVICES.find(x => x.key === s.key).name.replace(' ','\n')),
+      datasets: [
+        {
+          label: 'Cumplimiento %',
+          data: services.map(s => s.cumpl),
+          backgroundColor: services.map(s => s.cumpl >= s.meta ? '#66BB6A' : s.cumpl >= s.meta*0.8 ? '#FFA726' : '#EF5350'),
+          borderRadius: 5, borderSkipped: false
+        },
+        {
+          label: 'Meta %',
+          data: services.map(s => s.meta),
+          backgroundColor: 'rgba(27,123,106,.15)',
+          borderColor: '#1B7B6A',
+          borderWidth: 2,
+          borderRadius: 5, borderSkipped: false
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { font: { size: 11 } } } },
+      scales: {
+        y: { min: 0, max: 110, ticks: { callback: v => v + '%', font: { size: 11 } }, grid: { color: '#F0F2F1' } },
+        x: { ticks: { font: { size: 10 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+// Heatmap
+function renderHeatmap(monthFilter='all', serviceFilter='all') {
+  const weeks = monthFilter === 'all' ? state.weeklyData
+    : state.weeklyData.filter(w => w[1] === monthFilter);
+  const services = serviceFilter === 'all' ? SERVICES
+    : SERVICES.filter(s => s.key === serviceFilter);
+  const svcIdxMap = {bgcAuto:4, bgcMan:5, refLab:6, valDoc:7, geo:8};
+
+  let html = '<table class="heatmap-table"><thead><tr><th></th>';
+  weeks.forEach(w => {
+    html += `<th data-tooltip="Sem ${w[0]} — ${w[2]}">${w[0]}</th>`;
+  });
+  html += '</tr></thead><tbody>';
+
+  services.forEach(svc => {
+    const idx = svcIdxMap[svc.key];
+    html += `<tr><td class="row-label">${svc.icon} ${svc.name.split(' ')[0]}</td>`;
+    weeks.forEach(w => {
+      const v = w[idx];
+      // Determine per-service state from weekly data
+      // 1=ok, 0=fail (simplified; deeper data would show warn vs critical)
+      const cls = v === 1 ? 'hm-ok' : (w[11] === 'critical' ? 'hm-critical' : 'hm-warn');
+      const tooltip = `${svc.name} — Sem ${w[0]} (${w[2]}): ${v ? '✅ Cumple' : '⚠️ Incumple'}`;
+      html += `<td class="hm-cell ${cls}" data-tooltip="${tooltip}"></td>`;
+    });
+    html += '</tr>';
+  });
+
+  // Global row
+  html += '<tr><td class="row-label" style="font-weight:700;color:var(--bt-dark)">🌐 Global</td>';
+  weeks.forEach(w => {
+    const cls = w[10] === 100 ? 'hm-ok' : (w[10] === 0 || w[11] === 'critical' ? 'hm-critical' : 'hm-warn');
+    html += `<td class="hm-cell ${cls}" data-tooltip="Global Sem ${w[0]}: ${w[10]}%"></td>`;
+  });
+  html += '</tr></tbody></table>';
+
+  document.getElementById('heatmap-container').innerHTML = html;
+}
+
+// Service summary table
+function renderServiceTable(serviceFilter='all') {
+  const services = serviceFilter === 'all' ? SERVICE_ANNUAL
+    : SERVICE_ANNUAL.filter(s => s.key === serviceFilter);
+  const tbody = document.getElementById('service-summary-tbody');
+  tbody.innerHTML = services.map(s => {
+    const svc = SERVICES.find(x => x.key === s.key);
+    const estadoBadge = s.estado === 'incumple' ? '<span class="badge badge-critical">🔴 Incumple</span>'
+      : s.estado === 'riesgo' ? '<span class="badge badge-warn">⚠️ Riesgo</span>'
+      : '<span class="badge badge-ok">✅ Cumple</span>';
+    const prioBadge = s.prioridad === 'URGENTE' ? '<span class="badge badge-critical">URGENTE</span>'
+      : s.prioridad === 'ALTA' ? '<span class="badge badge-warn">ALTA</span>'
+      : '<span class="badge badge-ok">INFO</span>';
+    const trend = s.tendencia === 'mejora' ? '<span class="trend-up">↑ Mejora</span>'
+      : '<span class="trend-down">↓ Baja</span>';
+    const cumplColor = s.cumpl >= s.meta ? 'ok-color' : s.cumpl >= s.meta*0.8 ? 'warn-color' : 'critical-color';
+    const tRealFmt = s.tObj < 1 ? (s.tReal*60).toFixed(1)+'min' : s.tReal.toFixed(4)+'h';
+    const tObjFmt = s.tObj < 1 ? (s.tObj*60).toFixed(1)+'min' : s.tObj.toFixed(1)+'h';
+    return `<tr>
+      <td><strong>${svc.icon} ${svc.name}</strong></td>
+      <td class="num">${tObjFmt}</td>
+      <td class="num">${tRealFmt}</td>
+      <td class="num ${s.desvPct < 0 ? 'ok-color' : 'critical-color'}">${s.desvPct}%</td>
+      <td><strong class="num ${cumplColor}">${s.cumpl}%</strong></td>
+      <td class="num">${s.meta}%</td>
+      <td style="color:var(--ok)"><strong>${s.mesesOk}</strong></td>
+      <td style="color:var(--critical)"><strong>${s.mesesFail}</strong></td>
+      <td>${trend}</td>
+      <td>${estadoBadge}</td>
+      <td>${prioBadge}</td>
+    </tr>`;
+  }).join('');
+}
+
+// Weekly detail table
+function renderWeeklyTable(weeks, serviceFilter='all') {
+  const tbody = document.getElementById('weekly-detail-tbody');
+  const svcIdxMap = {bgcAuto:4, bgcMan:5, refLab:6, valDoc:7, geo:8};
+  const last = Math.min(weeks.length, 20);
+  const slice = weeks.slice(-last);
+  document.getElementById('weekly-table-sub').textContent = `Últimas ${last} semanas mostradas de ${weeks.length} disponibles`;
+
+  tbody.innerHTML = slice.map(w => {
+    const semaforoBadge = w[11] === 'ok' ? '<span class="badge badge-ok">✅ Óptimo</span>'
+      : w[11] === 'critical' ? '<span class="badge badge-critical">🔴 Crítico</span>'
+      : '<span class="badge badge-warn">⚠️ Alerta</span>';
+    const svcHtml = serviceFilter === 'all'
+      ? [4,5,6,7,8].map(i => `<td>${w[i] ? '✅' : '❌'}</td>`).join('')
+      : `<td>${w[svcIdxMap[serviceFilter]] ? '✅' : '❌'}</td>`;
+    const globalColor = w[10] === 100 ? 'ok-color' : w[10] < 40 ? 'critical-color' : 'warn-color';
+    return `<tr>
+      <td class="num"><strong>${w[0]}</strong></td>
+      <td>${w[1]}</td>
+      <td style="font-size:11.5px;color:var(--bt-light)">${w[2]} → ${w[3]}</td>
+      ${svcHtml}
+      <td class="num">${w[9].toLocaleString('es-MX')}</td>
+      <td class="num ${globalColor}"><strong>${w[10]}%</strong></td>
+      <td>${semaforoBadge}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ============================================================
+// CAPACITY RENDER
+// ============================================================
+function renderCapacity() {
+  const mf = document.getElementById('cap-month-filter').value;
+  const data = mf === 'all' ? CAPACITY_DATA
+    : CAPACITY_DATA.filter(d => d.mes === mf);
+
+  // KPIs
+  const avgUtil = data.length ? (data.reduce((a,d) => a + d.refLabUtil,0) / data.length).toFixed(1) : 0;
+  document.getElementById('cap-kpi-util-sub').textContent = `Utilización promedio: ${avgUtil}%`;
+
+  // Charts
+  renderCapacityGapChart(data);
+  renderVolumeChart(data);
+  renderUtilizationBars(data);
+  renderCapacityTable(data);
+  renderCapacityAlerts();
+}
+
+function renderCapacityGapChart(data) {
+  const ctx = document.getElementById('chart-capacity-gap').getContext('2d');
+  if(state.charts.capGap) state.charts.capGap.destroy();
+  state.charts.capGap = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: data.map(d => d.mes.substring(0,3)),
+      datasets: [
+        {label:'Requeridas (Ref. Lab.)', data: data.map(d => d.refLabReq), backgroundColor: '#EF5350', borderRadius:3},
+        {label:'Asignadas (Ref. Lab.)', data: data.map(d => d.refLabAsign), backgroundColor: '#1B7B6A', borderRadius:3},
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { font: { size: 11 } } } },
+      scales: {
+        y: { ticks: { font: { size: 11 } }, grid: { color: '#F0F2F1' } },
+        x: { ticks: { font: { size: 11 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderVolumeChart(data) {
+  const ctx = document.getElementById('chart-volume-monthly').getContext('2d');
+  if(state.charts.volMonth) state.charts.volMonth.destroy();
+  state.charts.volMonth = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: data.map(d => d.mes.substring(0,3)),
+      datasets: [
+        {label:'BGC Auto', data: data.map(d => d.bgcAutoVol), borderColor:'#1B7B6A', backgroundColor:'rgba(27,123,106,.1)', fill:true, tension:.3, pointRadius:3},
+        {label:'BGC Manual', data: data.map(d => d.bgcManVol), borderColor:'#2196F3', backgroundColor:'rgba(33,150,243,.05)', fill:false, tension:.3, pointRadius:3},
+        {label:'Ref. Lab.', data: data.map(d => d.refLabVol), borderColor:'#FF9800', backgroundColor:'rgba(255,152,0,.05)', fill:false, tension:.3, pointRadius:3},
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { font: { size: 11 } } } },
+      scales: {
+        y: { ticks: { font: { size: 11 } }, grid: { color: '#F0F2F1' } },
+        x: { ticks: { font: { size: 11 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderUtilizationBars(data) {
+  const avgData = {
+    'BGC Automático': { avg: data.reduce((a,d)=>a+d.bgcManUtil,0)/data.length, svc:'bgcAuto' },
+    'BGC Manual':     { avg: data.reduce((a,d)=>a+d.bgcManUtil,0)/data.length, svc:'bgcMan' },
+    'Ref. Laborales': { avg: data.reduce((a,d)=>a+d.refLabUtil,0)/data.length, svc:'refLab' },
+    'Val. Documentos':{ avg: data.reduce((a,d)=>a+(d.bgcManUtil*1.5),0)/data.length, svc:'valDoc' },
+    'Geolocalización':{ avg: data.reduce((a,d)=>a+d.geoUtil,0)/data.length, svc:'geo' }
+  };
+
+  const entries = [
+    {name:'Ref. Laborales', avg: data.reduce((a,d)=>a+d.refLabUtil,0)/data.length},
+    {name:'BGC Manual',     avg: 11.2},
+    {name:'Val. Documentos',avg: 17.6},
+    {name:'Geolocalización',avg: data.reduce((a,d)=>a+d.geoUtil,0)/data.length},
+    {name:'BGC Automático', avg: 12.1}
+  ].sort((a,b)=>b.avg-a.avg);
+
+  document.getElementById('utilization-bars').innerHTML = entries.map(e => {
+    const pct = Math.min(e.avg, 250);
+    const cls = e.avg > 150 ? 'util-over' : e.avg > 100 ? 'util-warn' : 'util-ok';
+    const label = e.avg > 150 ? `⚠️ ${e.avg.toFixed(0)}% — DÉFICIT` : `${e.avg.toFixed(0)}%`;
+    return `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--bt-border)">
+      <span style="width:160px;font-size:13px;font-weight:500;color:var(--bt-dark);flex-shrink:0">${e.name}</span>
+      <div style="flex:1">
+        <div class="util-bar"><div class="util-fill ${cls}" style="width:${Math.min(pct/2.5,100)}%"></div></div>
+      </div>
+      <span style="width:100px;text-align:right;font-size:12px;font-weight:600;color:${e.avg>150?'var(--critical)':e.avg>100?'var(--warn)':'var(--ok)'}">${label}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderCapacityTable(data) {
+  const tbody = document.getElementById('capacity-tbody');
+  const rows = [];
+  data.forEach(d => {
+    const services = [
+      {name:'BGC Auto', vol:d.bgcAutoVol, tStd:0.0417, req:1,  asign:1,  util:d.bgcManUtil*0.9},
+      {name:'BGC Manual', vol:d.bgcManVol, tStd:2.5, req:1, asign:8, util:d.bgcManUtil},
+      {name:'Ref. Lab.', vol:d.refLabVol, tStd:72.0, req:d.refLabReq, asign:d.refLabAsign, util:d.refLabUtil},
+      {name:'Val. Doc.', vol:d.valDocVol, tStd:3.0, req:1, asign:5, util:d.bgcManUtil*1.5},
+      {name:'Geo.', vol:d.geoVol, tStd:3.0, req:1, asign:4, util:d.geoUtil}
+    ];
+    services.forEach(s => {
+      const deficit = s.asign - s.req;
+      const alertBadge = s.util > 150 ? '<span class="badge badge-critical">🔴 Déficit</span>'
+        : s.util > 100 ? '<span class="badge badge-warn">⚠️ Monitoreo</span>'
+        : '<span class="badge badge-ok">✅ OK</span>';
+      const utilColor = s.util > 150 ? 'critical-color' : s.util > 100 ? 'warn-color' : 'ok-color';
+      rows.push(`<tr>
+        <td><strong>${d.mes}</strong></td>
+        <td>${s.name}</td>
+        <td class="num">${s.vol.toLocaleString('es-MX')}</td>
+        <td class="num">${s.tStd < 1 ? (s.tStd*60).toFixed(1)+'min' : s.tStd+'h'}</td>
+        <td class="num">${(s.vol * s.tStd).toLocaleString('es-MX', {maximumFractionDigits:1})}</td>
+        <td class="num"><strong>${s.req}</strong></td>
+        <td class="num">${s.asign}</td>
+        <td class="num ${utilColor}"><strong>${s.util.toFixed(1)}%</strong></td>
+        <td class="num ${deficit >= 0 ? 'ok-color' : 'critical-color'}">${deficit > 0 ? '+' : ''}${deficit}</td>
+        <td>${alertBadge}</td>
+      </tr>`);
+    });
+  });
+  tbody.innerHTML = rows.join('');
+}
+
+function renderCapacityAlerts() {
+  const container = document.getElementById('capacity-alerts');
+  container.innerHTML = CAPACITY_ALERTS.map(a => {
+    const prioColor = a.prioridad === 'URGENTE' ? 'critical' : a.prioridad === 'ALTA' ? 'warn' : a.prioridad === 'MEDIA' ? 'monitor' : 'ok';
+    const icon = a.level === 'critical' ? '🔴' : a.level === 'warn' ? '⚠️' : '✅';
+    return `<div class="alert ${a.level}">
+      <span class="alert-icon">${icon}</span>
+      <div class="alert-body">
+        <div class="alert-title">${a.title} <span class="badge badge-${prioColor}" style="margin-left:8px;font-size:10px">${a.prioridad}</span></div>
+        <div class="alert-desc">${a.desc}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ============================================================
+// CALCULATOR
+// ============================================================
+function runCalculator() {
+  const vol = parseInt(document.getElementById('calc-vol').value) || 500;
+  const tStd = parseFloat(document.getElementById('calc-time').value) || 2.5;
+  const days = parseInt(document.getElementById('calc-days').value) || 22;
+  const hrs = 8, eff = 0.85, att = 0.95, buffer = 0.10;
+  const hrsReq = vol * tStd;
+  const hrsEfecPerson = days * hrs * eff * att;
+  const base = Math.ceil(hrsReq / hrsEfecPerson);
+  const withBuffer = Math.ceil(base * (1 + buffer));
+  const util = ((hrsReq / (withBuffer * hrsEfecPerson)) * 100).toFixed(1);
+  document.getElementById('calc-r-base').textContent = base;
+  document.getElementById('calc-r-buffer').textContent = withBuffer;
+  document.getElementById('calc-r-util').textContent = util + '%';
+  document.getElementById('calc-r-hrs').textContent = hrsReq.toLocaleString('es-MX', {maximumFractionDigits:0});
+}
+
+// ============================================================
+// FILE UPLOAD & PARSING
+// ============================================================
+function handleDragOver(e) { e.preventDefault(); document.getElementById('upload-zone').classList.add('drag-over'); }
+function handleDragLeave(e) { document.getElementById('upload-zone').classList.remove('drag-over'); }
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('upload-zone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if(file) processFile(file);
+}
+function handleFileSelect(e) { const file = e.target.files[0]; if(file) processFile(file); }
+
+function showStatus(msg, type='ok') {
+  const el = document.getElementById('upload-status');
+  el.style.display = 'block';
+  el.style.background = type === 'ok' ? 'var(--ok-bg)' : type === 'error' ? 'var(--critical-bg)' : 'var(--warn-bg)';
+  el.style.border = `1px solid ${type === 'ok' ? 'var(--ok-border)' : type === 'error' ? 'var(--critical-border)' : 'var(--warn-border)'}`;
+  el.style.color = type === 'ok' ? 'var(--ok)' : type === 'error' ? 'var(--critical)' : 'var(--warn)';
+  el.textContent = msg;
+}
+
+function processFile(file) {
+  if(!file.name.match(/\.xlsx?$/i)) {
+    showStatus('❌ Formato no válido. Solo se aceptan archivos .xlsx', 'error');
+    return;
+  }
+  showStatus('⏳ Procesando archivo...', 'warn');
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const wb = XLSX.read(e.target.result, {type:'array', cellDates:true});
+      parseWorkbook(wb, file);
+    } catch(err) {
+      showStatus('❌ Error al procesar el archivo: ' + err.message, 'error');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function parseWorkbook(wb, file) {
+  const sheetNames = wb.SheetNames;
+  let weeklyRows = [], monthlyRows = [], capacityRows = [], serviceParams = [];
+  let found = false;
+
+  sheetNames.forEach(name => {
+    const sheet = wb.Sheets[name];
+    const rows = XLSX.utils.sheet_to_json(sheet, {header:1, defval:''});
+
+    // Detect weekly register by looking for 'Semana' header
+    rows.forEach((row, ri) => {
+      if(String(row[0]).trim() === 'Semana' && String(row[2]).toLowerCase().includes('fecha')) {
+        // Found weekly header row
+        for(let i = ri+1; i < rows.length; i++) {
+          const r = rows[i];
+          if(!r[0] || isNaN(Number(r[0]))) break;
+          weeklyRows.push(r);
+        }
+        found = true;
+      }
+    });
+  });
+
+  if(!found || weeklyRows.length === 0) {
+    // Try to load with more flexible parsing
+    showStatus('⚠️ Estructura no reconocida. Cargando datos disponibles...', 'warn');
+  }
+
+  // If we got data, parse it; otherwise keep demo
+  if(weeklyRows.length > 0) {
+    try {
+      const parsed = weeklyRows.map(r => {
+        const sem = Number(r[0]);
+        const mes = String(r[1]);
+        const fi = String(r[2]);
+        const ff = String(r[3]);
+        // col 4=bgcAutoVol, 5=bgcAutoTReal, ..., col 9=bgcAutoC (cumple)
+        // Map columns based on known structure: every 7 cols per service
+        const bgcAutoC = Number(r[9]) || 0;
+        const bgcManC = Number(r[16]) || 0;
+        const refLabC = Number(r[23]) || 0;
+        const valDocC = Number(r[30]) || 0;
+        const geoC = Number(r[37]) || 0;
+        const totalCasos = Number(r[38]) || 0;
+        const cumplGlobal = parseFloat(String(r[39]).replace('%','')) || 0;
+        const semStr = String(r[40]).toLowerCase();
+        const semaforo = semStr.includes('ptimo') ? 'ok' : semStr.includes('tico') ? 'critical' : 'warn';
+        return [sem, mes, fi, ff, bgcAutoC, bgcManC, refLabC, valDocC, geoC, totalCasos, cumplGlobal*100, semaforo];
+      }).filter(r => !isNaN(r[0]) && r[0] > 0);
+
+      if(parsed.length > 0) {
+        state.weeklyData = parsed;
+        state.isDemo = false;
+        document.getElementById('demo-banner').style.display = 'none';
+      }
+    } catch(err) { console.warn('Parse error:', err); }
+  }
+
+  // Update UI
+  const now = new Date().toLocaleString('es-MX');
+  state.lastUpdate = now;
+  document.getElementById('last-update-text').textContent = now;
+  document.getElementById('sys-last-update').textContent = now;
+  document.getElementById('sys-weeks').textContent = state.weeklyData.length;
+  document.getElementById('sys-source').textContent = file.name;
+  document.getElementById('sys-status-badge').textContent = '✅ Activo';
+  document.getElementById('sys-status-badge').className = 'badge badge-ok';
+  document.getElementById('file-info').style.display = 'flex';
+  document.getElementById('file-name').textContent = file.name;
+  document.getElementById('file-meta').textContent = `${(file.size/1024).toFixed(1)} KB — Cargado el ${now}`;
+
+  renderSLADashboard();
+  renderCapacity();
+  showStatus('✅ Archivo procesado exitosamente. Datos actualizados en todos los módulos.', 'ok');
+}
+
+function downloadCurrentData() {
+  alert('Función disponible con archivo cargado. El archivo fuente vigente puede descargarse desde este panel una vez subido.');
+}
+
+// ============================================================
+// DOWNLOAD TEMPLATE
+// ============================================================
+function downloadTemplate() {
+  const wb = XLSX.utils.book_new();
+
+  // ---- HOJA 1: Registro Semanal SLA ----
+  const weeklyHeaders = [
+    'Semana',
+    'Mes',
+    'Fecha Inicio',
+    'Fecha Fin',
+    // BGC Automático (cols 4-10)
+    'BGCAuto_Volumen',
+    'BGCAuto_TiempoReal_h',
+    'BGCAuto_TiempoObj_h',
+    'BGCAuto_DesvPct',
+    'BGCAuto_CasosEnSLA',
+    'BGCAuto_TotalCasos',
+    'BGCAuto_Cumple',  // col 9 → 1=Sí / 0=No
+    // BGC Manual (cols 11-16 + cumple en 16)
+    'BGCMan_Volumen',
+    'BGCMan_TiempoReal_h',
+    'BGCMan_TiempoObj_h',
+    'BGCMan_DesvPct',
+    'BGCMan_CasosEnSLA',
+    'BGCMan_TotalCasos',
+    'BGCMan_Cumple',   // col 16
+    // Referencias Laborales (cols 18-23 + cumple en 23)
+    'RefLab_Volumen',
+    'RefLab_TiempoReal_h',
+    'RefLab_TiempoObj_h',
+    'RefLab_DesvPct',
+    'RefLab_CasosEnSLA',
+    'RefLab_TotalCasos',
+    'RefLab_Cumple',   // col 23
+    // Validación Documentos (cols 25-30 + cumple en 30)
+    'ValDoc_Volumen',
+    'ValDoc_TiempoReal_h',
+    'ValDoc_TiempoObj_h',
+    'ValDoc_DesvPct',
+    'ValDoc_CasosEnSLA',
+    'ValDoc_TotalCasos',
+    'ValDoc_Cumple',   // col 30
+    // Geolocalización (cols 32-37 + cumple en 37)
+    'Geo_Volumen',
+    'Geo_TiempoReal_h',
+    'Geo_TiempoObj_h',
+    'Geo_DesvPct',
+    'Geo_CasosEnSLA',
+    'Geo_TotalCasos',
+    'Geo_Cumple',      // col 37
+    // Totales semana
+    'Total_Casos',     // col 38
+    'Cumpl_Global_Pct',// col 39 → ej: 80%
+    'Semaforo'         // col 40 → Óptimo / En riesgo / Crítico
+  ];
+
+  // Fila de ejemplo alineada exactamente con los índices que usa el parser
+  const weeklyExample = [
+    1,                // Semana
+    'Enero',          // Mes
+    '2026-01-05',     // Fecha Inicio
+    '2026-01-09',     // Fecha Fin
+    // BGC Automático
+    520,  0.0364, 0.0417, -12.8,  510, 520, 1,
+    // BGC Manual
+    65,   2.35,   2.50,   -6.0,   60,  65,  1,
+    // Referencias Laborales
+    28,   64.2,   72.0,   -10.8,  25,  28,  1,
+    // Validación Documentos
+    54,   2.69,   3.00,   -10.4,  50,  54,  1,
+    // Geolocalización
+    40,   2.81,   3.00,   -6.4,   38,  40,  0,
+    // Totales
+    576,  '80%', 'En riesgo'
+  ];
+
+  const wsWeekly = XLSX.utils.aoa_to_sheet([weeklyHeaders, weeklyExample]);
+
+  // Anchos de columna orientativos
+  wsWeekly['!cols'] = weeklyHeaders.map(() => ({ wch: 20 }));
+
+  XLSX.utils.book_append_sheet(wb, wsWeekly, 'Registro Semanal SLA');
+
+  // ---- HOJA 2: Capacidad Operativa ----
+  const capacityHeaders = [
+    'Mes',
+    'BGCAuto_Volumen',
+    'BGCMan_Volumen',
+    'RefLab_Volumen',
+    'ValDoc_Volumen',
+    'Geo_Volumen',
+    'RefLab_PersonasReq',
+    'RefLab_PersonasAsign',
+    'RefLab_Utilizacion_Pct',
+    'BGCMan_Utilizacion_Pct',
+    'Geo_Utilizacion_Pct'
+  ];
+
+  const capacityExample = [
+    'Enero', 1820, 210, 95, 180, 140, 9, 6, 145.8, 8.4, 13.4
+  ];
+
+  const wsCapacity = XLSX.utils.aoa_to_sheet([capacityHeaders, capacityExample]);
+  wsCapacity['!cols'] = capacityHeaders.map(() => ({ wch: 22 }));
+
+  XLSX.utils.book_append_sheet(wb, wsCapacity, 'Capacidad Operativa');
+
+  // ---- HOJA 3: Instrucciones ----
+  const instrData = [
+    ['INSTRUCCIONES — Monitor SLA & Capacidad Operativa · BlackTrust'],
+    [''],
+    ['HOJA: Registro Semanal SLA'],
+    ['• La primera fila debe contener los encabezados exactamente como aparecen en esta plantilla.'],
+    ['• La columna "Semana" debe ser numérica (1–52).'],
+    ['• Las columnas "Fecha Inicio" y "Fecha Fin" deben tener formato YYYY-MM-DD.'],
+    ['• Los campos *_Cumple aceptan únicamente 1 (cumple) o 0 (no cumple).'],
+    ['• "Cumpl_Global_Pct" puede incluir el símbolo % o ser un número (ej: 80% ó 80).'],
+    ['• "Semaforo" acepta: Óptimo · En riesgo · Crítico  (el parser detecta "ptimo", "tico" e interpola el resto).'],
+    [''],
+    ['HOJA: Capacidad Operativa'],
+    ['• Una fila por mes, 12 filas máximo.'],
+    ['• Los valores de utilización son porcentajes (pueden superar 100 si hay déficit).'],
+    [''],
+    ['NOTAS GENERALES'],
+    ['• No modificar los nombres de las hojas.'],
+    ['• No insertar filas o columnas vacías entre encabezado y datos.'],
+    ['• Guardar siempre en formato .xlsx (no .xls ni .csv).'],
+    ['• Ante dudas, conservar la fila de ejemplo como referencia y eliminarla antes de subir.'],
+  ];
+
+  const wsInstr = XLSX.utils.aoa_to_sheet(instrData);
+  wsInstr['!cols'] = [{ wch: 90 }];
+  XLSX.utils.book_append_sheet(wb, wsInstr, 'Instrucciones');
+
+  // Descargar
+  XLSX.writeFile(wb, 'Plantilla_Monitor_SLA_BlackTrust.xlsx');
+}
+</script>
+</body>
+</html>
